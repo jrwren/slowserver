@@ -12,15 +12,45 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"golang.org/x/net/http/httpguts"
 	xnws "golang.org/x/net/websocket"
 
 	"github.com/jrwren/slowserver/internal/res"
 )
 
+func addHeader(headers http.Header, arg string) error {
+	name, value, ok := strings.Cut(arg, ":")
+	if !ok || !httpguts.ValidHeaderFieldName(name) || !httpguts.ValidHeaderFieldValue(value) {
+		return fmt.Errorf("expected a valid HTTP header in Name: value format")
+	}
+	headers.Add(name, strings.Trim(value, " \t"))
+	return nil
+}
+
+func newXNWSConfig(url string, headers http.Header) (*xnws.Config, error) {
+	origin := headers.Get("Origin")
+	if origin == "" {
+		origin = strings.Replace(url, "ws:", "http:", 1)
+		origin = strings.Replace(origin, "wss:", "https:", 1)
+	}
+	config, err := xnws.NewConfig(url, origin)
+	if err != nil {
+		return nil, err
+	}
+	// x/net writes Origin from the config separately from the other headers.
+	config.Header = headers.Clone()
+	config.Header.Del("Origin")
+	return config, nil
+}
+
 func main() {
 	var resolve string
 	var k, b, useXNWS bool
 	var connectTimeout time.Duration
+	headers := make(http.Header)
+	flag.Func("H", "Add an HTTP header to the WebSocket handshake (Name: value). May be repeated.", func(arg string) error {
+		return addHeader(headers, arg)
+	})
 	flag.DurationVar(&connectTimeout, "connect-timeout", 5*time.Second,
 		"Connect (websocket handshake) timeout.")
 	flag.StringVar(&resolve, "resolve", "", "<host:port:addr[,addr]...> Use custom addr to override DNS.")
@@ -37,10 +67,11 @@ func main() {
 	}
 
 	if useXNWS {
-		origin := strings.Replace(url, "ws:", "http:", 1)
-		origin = strings.Replace(origin, "wss:", "https:", 1)
-
-		ws, err := xnws.Dial(url, "", origin)
+		config, err := newXNWSConfig(url, headers)
+		if err != nil {
+			log.Fatal(err)
+		}
+		ws, err := xnws.DialConfig(config)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -64,7 +95,7 @@ func main() {
 		ao := &res.Override{H: host, Addrs: addrs}
 		dila.NetDialContext = ao.DialContext
 	}
-	ws, resp, err := dila.Dial(url, nil)
+	ws, resp, err := dila.Dial(url, headers)
 	if err != nil {
 		log.Println("fatal error dialing websocket ", err)
 		if err == websocket.ErrBadHandshake {
