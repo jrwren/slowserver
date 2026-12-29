@@ -526,7 +526,7 @@ func connloop(i int, c *Connection) {
 			log.Print("ending old loop", i, "no connection")
 			return
 		}
-		n, err := fmt.Fprintf(c, c.payload)
+		n, err := io.WriteString(c, c.payload)
 		if err != nil {
 			log.Printf("error writing to %v: %v", c, err)
 			c.err = err
