@@ -35,6 +35,19 @@ the default client and `-useXNWS`.
 wsocat -H 'X-Example: demo' -H 'X-Request-ID: 123' ws://localhost:8080/ws-pinger
 ```
 
+## Embedding the word list
+
+By default, `/slow` and `/slam/body` read `/usr/share/dict/words` at runtime.
+To run without a system dictionary, place a nonempty word list named `words`
+in the repository root and build with the `embedwords` tag. For example:
+
+```sh
+cp /usr/share/dict/words ./words
+go build -tags embedwords .
+```
+
+The binary includes the contents of `words`. Rebuild it to change the list.
+
 ## Running via Docker
 
 ```sh

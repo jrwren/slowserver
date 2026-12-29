@@ -164,9 +164,9 @@ func bodySlam(w http.ResponseWriter, r *http.Request) {
 	w.Header().Add("Content-Length", strconv.Itoa(ll*2))
 	w.WriteHeader(200)
 	time.Sleep(t)
-	f, err := os.Open("/usr/share/dict/words")
+	f, err := openWords()
 	if err != nil {
-		log.Print("couldn't open /usr/share/dict/words")
+		log.Print(err)
 		return
 	}
 	defer f.Close()
@@ -250,9 +250,9 @@ func slow(w http.ResponseWriter, r *http.Request) {
 	slow_req_metric.Inc()
 	// The slow return of this function is to take 5 minutes.
 	// We shall return ~1MB total. and use american english dictionary for fun.
-	f, err := os.Open("/usr/share/dict/words")
+	f, err := openWords()
 	if err != nil {
-		log.Print("couldn't open /usr/share/dict/words")
+		log.Print(err)
 		return
 	}
 	defer f.Close()
@@ -265,8 +265,8 @@ func slow(w http.ResponseWriter, r *http.Request) {
 	delay := timeQueryParam(r.Form, "delay", 2*time.Second)
 	st, err := f.Stat()
 	if err != nil {
-		log.Print("couldn't stat /usr/share/dict/words")
-		http.Error(w, "could not stat /usr/share/dict/words", 500)
+		log.Print(err)
+		http.Error(w, "could not stat word list", 500)
 		return
 	}
 	src, dst := f, w
@@ -274,7 +274,7 @@ func slow(w http.ResponseWriter, r *http.Request) {
 	dd := int(t / delay)
 	chunk := 10
 	if dd != 0 {
-		chunk = sz / dd
+		chunk = max(1, sz/dd)
 	}
 	if r.Form.Has("chunk") {
 		if c, err := strconv.ParseInt(r.Form.Get("chunk"), 10, 64); err == nil {
