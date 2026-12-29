@@ -27,6 +27,14 @@ Then run wsocat to connect to it:
 wsocat ws://localhost:8080/ws-pinger
 ```
 
+Use `-H` before the URL to add a custom HTTP header to the WebSocket
+handshake. Repeat the flag for additional headers. This works with both
+the default client and `-useXNWS`.
+
+```sh
+wsocat -H 'X-Example: demo' -H 'X-Request-ID: 123' ws://localhost:8080/ws-pinger
+```
+
 ## Running via Docker
 
 ```sh
