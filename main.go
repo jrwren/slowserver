@@ -51,24 +51,7 @@ func main() {
 	flag.Parse()
 	doinitconns(initconns)
 	log.Print("initialized ", len(conns), " connections")
-	r := http.NewServeMux()
-	// TODO: convert all of these handlers to InstrumentHandlerInFlight,
-	// InstrumentHandlerDuration, InstrumentHandlerCounter,
-	// InstrumentHandlerResponseSize chain
-	r.Handle("/metrics", promhttp.Handler())
-	r.Handle("/livez", http.HandlerFunc(livezreadyz))
-	r.Handle("/readyz", http.HandlerFunc(livezreadyz))
-	r.Handle("/", gziphandler.GzipHandler(http.HandlerFunc(root)))
-	r.Handle("/slow", gziphandler.GzipHandler(http.HandlerFunc(slow)))
-	r.Handle("/slam", gziphandler.GzipHandler(http.HandlerFunc(slam)))
-	r.Handle("/slam/headers", gziphandler.GzipHandler(http.HandlerFunc(headerSlam)))
-	r.Handle("/slam/body", gziphandler.GzipHandler(http.HandlerFunc(bodySlam)))
-	r.Handle("/connections", gziphandler.GzipHandler(http.HandlerFunc(connections)))
-	r.Handle("/headers", gziphandler.GzipHandler(http.HandlerFunc(headers)))
-	r.Handle("/gs-echo", xnws.Handler(echoServerXNWS))
-	r.Handle("/gs-pinger", xnws.Handler(pingerXNWS))
-	r.Handle("/ws-echo", gziphandler.GzipHandler(http.HandlerFunc(echoServer)))
-	r.Handle("/ws-pinger", gziphandler.GzipHandler(http.HandlerFunc(pinger)))
+	r := newMux()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	var tlsServer *http.Server
@@ -110,6 +93,28 @@ func main() {
 	if err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+}
+
+func newMux() *http.ServeMux {
+	r := http.NewServeMux()
+	handle := func(pattern string, h http.Handler) {
+		r.Handle(pattern, instrumentHandler(pattern, h))
+	}
+	handle("/metrics", promhttp.Handler())
+	handle("/livez", http.HandlerFunc(livezreadyz))
+	handle("/readyz", http.HandlerFunc(livezreadyz))
+	handle("/", gziphandler.GzipHandler(http.HandlerFunc(root)))
+	handle("/slow", gziphandler.GzipHandler(http.HandlerFunc(slow)))
+	handle("/slam", gziphandler.GzipHandler(http.HandlerFunc(slam)))
+	handle("/slam/headers", gziphandler.GzipHandler(http.HandlerFunc(headerSlam)))
+	handle("/slam/body", gziphandler.GzipHandler(http.HandlerFunc(bodySlam)))
+	handle("/connections", gziphandler.GzipHandler(http.HandlerFunc(connections)))
+	handle("/headers", gziphandler.GzipHandler(http.HandlerFunc(headers)))
+	handle("/gs-echo", xnws.Handler(echoServerXNWS))
+	handle("/gs-pinger", xnws.Handler(pingerXNWS))
+	handle("/ws-echo", gziphandler.GzipHandler(http.HandlerFunc(echoServer)))
+	handle("/ws-pinger", gziphandler.GzipHandler(http.HandlerFunc(pinger)))
+	return r
 }
 
 func root(w http.ResponseWriter, r *http.Request) {

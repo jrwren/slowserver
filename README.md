@@ -35,6 +35,22 @@ the default client and `-useXNWS`.
 wsocat -H 'X-Example: demo' -H 'X-Request-ID: 123' ws://localhost:8080/ws-pinger
 ```
 
+## HTTP metrics
+
+Scrape `/metrics` for Prometheus metrics. The `handler` label is the registered
+route, so unmatched paths are grouped under `/`.
+
+| Metric | Measures |
+| --- | --- |
+| `slowserver_http_requests_in_flight` | Requests still being handled, including open WebSockets |
+| `slowserver_http_requests_total` | Requests that returned normally, grouped by method |
+| `slowserver_http_request_duration_seconds` | Time spent in the handler, including delays |
+| `slowserver_http_response_size_bytes` | HTTP body bytes written after compression, excluding WebSocket frames |
+
+The counter and histograms update when the handler returns. The deliberate
+panic at `/slam` only affects the in-flight gauge. A scrape counts itself as
+an in-flight request to `/metrics`.
+
 ## Embedding the word list
 
 By default, `/slow` and `/slam/body` read `/usr/share/dict/words` at runtime.
