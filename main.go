@@ -20,11 +20,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/NYTimes/gziphandler"
 	"github.com/gorilla/websocket"
+	"github.com/klauspost/compress/gzhttp"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	_ "github.com/prometheus/client_golang/prometheus/promhttp/zstd"
 	xnws "golang.org/x/net/websocket"
 )
 
@@ -103,17 +104,17 @@ func newMux() *http.ServeMux {
 	handle("/metrics", promhttp.Handler())
 	handle("/livez", http.HandlerFunc(livezreadyz))
 	handle("/readyz", http.HandlerFunc(livezreadyz))
-	handle("/", gziphandler.GzipHandler(http.HandlerFunc(root)))
-	handle("/slow", gziphandler.GzipHandler(http.HandlerFunc(slow)))
-	handle("/slam", gziphandler.GzipHandler(http.HandlerFunc(slam)))
-	handle("/slam/headers", gziphandler.GzipHandler(http.HandlerFunc(headerSlam)))
-	handle("/slam/body", gziphandler.GzipHandler(http.HandlerFunc(bodySlam)))
-	handle("/connections", gziphandler.GzipHandler(http.HandlerFunc(connections)))
-	handle("/headers", gziphandler.GzipHandler(http.HandlerFunc(headers)))
+	handle("/", gzhttp.GzipHandler(http.HandlerFunc(root)))
+	handle("/slow", gzhttp.GzipHandler(http.HandlerFunc(slow)))
+	handle("/slam", http.HandlerFunc(slam))
+	handle("/slam/headers", http.HandlerFunc(headerSlam))
+	handle("/slam/body", http.HandlerFunc(bodySlam))
+	handle("/connections", gzhttp.GzipHandler(http.HandlerFunc(connections)))
+	handle("/headers", gzhttp.GzipHandler(http.HandlerFunc(headers)))
 	handle("/gs-echo", xnws.Handler(echoServerXNWS))
 	handle("/gs-pinger", xnws.Handler(pingerXNWS))
-	handle("/ws-echo", gziphandler.GzipHandler(http.HandlerFunc(echoServer)))
-	handle("/ws-pinger", gziphandler.GzipHandler(http.HandlerFunc(pinger)))
+	handle("/ws-echo", http.HandlerFunc(echoServer))
+	handle("/ws-pinger", http.HandlerFunc(pinger))
 	return r
 }
 
